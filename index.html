@@ -41,14 +41,6 @@
         button:hover {
             background: #0066cc;
         }
-        .debug-info {
-            margin-top: 20px;
-            padding: 10px;
-            background: #f0f0f0;
-            border-radius: 5px;
-            font-size: 14px;
-            text-align: left;
-        }
     </style>
 </head>
 <body>
@@ -56,53 +48,39 @@
         <h1>Пополнить баланс</h1>
         <p>Введите сумму пополнения (RUB):</p>
         <input type="number" id="amount" placeholder="100">
-        <button onclick="sendData()">Пополнить</button>
-
-        <div class="debug-info">
-            <p><strong>Отладочная информация:</strong></p>
-            <p id="debug-status">Статус: WebApp инициализирован</p>
-        </div>
+        <button id="submit-btn">Пополнить</button>
     </div>
 
     <script>
         // Инициализация Telegram WebApp
         const tg = window.Telegram.WebApp;
 
-        // Проверка инициализации WebApp
-        document.getElementById('debug-status').textContent =
-            `Статус: ${tg.initDataUnsafe ? 'WebApp готов' : 'Ошибка инициализации'}`;
-
         // Развернуть WebApp на весь экран
         tg.expand();
 
-        // Функция отправки данных
-        function sendData() {
-            const amount = document.getElementById("amount").value;
+        // Получаем элементы DOM
+        const submitBtn = document.getElementById('submit-btn');
+        const amountInput = document.getElementById('amount');
 
-            // Валидация ввода
+        // Вешаем обработчик на кнопку
+        submitBtn.addEventListener('click', function() {
+            const amount = amountInput.value;
+
             if (!amount || isNaN(amount)) {
-                tg.showAlert("Пожалуйста, введите корректную сумму!");
+                tg.showAlert("Введите корректную сумму!");
                 return;
             }
 
-            // Проверка доступности API
-            if (!tg.sendData) {
-                tg.showAlert("Ошибка: WebApp не готов к отправке данных");
-                return;
-            }
+            // Отправляем данные в бота
+            tg.sendData(JSON.stringify({
+                amount: amount
+            }));
 
-            // Отправка данных
-            try {
-                tg.sendData(JSON.stringify({
-                    amount: amount
-                }));
-                tg.close();
-            } catch (e) {
-                tg.showAlert(`Ошибка при отправке: ${e.message}`);
-            }
-        }
+            // Закрываем WebApp
+            tg.close();
+        });
 
-        // Дополнительная проверка при загрузке
+        // Инициализация WebApp
         tg.ready();
     </script>
 </body>

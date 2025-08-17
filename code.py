@@ -1,3 +1,4 @@
+import json
 import logging
 
 from aiogram import Bot, Dispatcher, types
@@ -30,17 +31,18 @@ async def cmd_start(message: types.Message):
 # Обработка данных из WebApp
 @dp.message(lambda message: message.web_app_data is not None)
 async def handle_webapp_data(message: types.Message):
-    print("привет")
+    print("Данные получены!")  # Должно появиться в консоли сервера
     try:
-        data = message.web_app_data.data  # Данные в формате JSON
-        amount = data.get("amount")  # Получаем сумму
+        print("Raw data:", message.web_app_data.data)  # Логируем сырые данные
+        data = json.loads(message.web_app_data.data)
+        amount = data.get("amount")
+        print("Сумма:", amount)  # Логируем сумму
 
-        await message.answer(f"✅ **Успешно!**\nВаш баланс пополнен на **{amount} RUB**.")
+        await message.answer(f"✅ Баланс пополнен на {amount} RUB!")
 
     except Exception as e:
-        logging.error(f"Ошибка: {e}")
-        await message.answer("❌ **Ошибка!**\nПопробуйте позже.")
-
+        print("Ошибка:", e)  # Логируем ошибку
+        await message.answer("❌ Ошибка при обработке запроса.")
 
 
 async def main():
