@@ -30,14 +30,12 @@ async def cmd_start(message: types.Message):
 # Обработка данных из WebApp
 @dp.message(lambda message: message.web_app_data is not None)
 async def handle_webapp_data(message: types.Message):
+    print("привет")
     try:
         data = message.web_app_data.data  # Данные в формате JSON
         amount = data.get("amount")  # Получаем сумму
 
         await message.answer(f"✅ **Успешно!**\nВаш баланс пополнен на **{amount} RUB**.")
-
-        # Здесь можно добавить логику сохранения в БД
-        # Например: database.update_balance(user_id=message.from_user.id, amount=amount)
 
     except Exception as e:
         logging.error(f"Ошибка: {e}")
