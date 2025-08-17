@@ -1,37 +1,49 @@
+import logging
+
 from aiogram import Bot, Dispatcher, types
-from aiogram.types import WebAppInfo
 from aiogram.filters import Command
 import asyncio
+
+from aiogram.types import ReplyKeyboardMarkup, KeyboardButton, WebAppInfo
+
 import config
 
 bot = Bot(token=config.BOT_TOKEN)
 dp = Dispatcher()
 
-@dp.message(Command('start'))
-async def start(message: types.Message):
-    markup = types.ReplyKeyboardMarkup(
+
+@dp.message(Command("start"))
+async def cmd_start(message: types.Message):
+    keyboard = ReplyKeyboardMarkup(
         keyboard=[
-            [types.KeyboardButton(
-                text="🔗 Connect Tonkeeper",
-                web_app=WebAppInfo(url="https://your-vercel-app.vercel.app/")
-            )]
+            [KeyboardButton(text="Пополнить баланс", web_app=WebAppInfo(url=config.WEBAPP_URL))]
         ],
         resize_keyboard=True
     )
     await message.answer(
-        "Нажмите кнопку для подключения Tonkeeper:",
-        reply_markup=markup
+        "💰 **Пополнение баланса**\n\n"
+        "Нажмите кнопку ниже, чтобы пополнить баланс.",
+        reply_markup=keyboard
     )
 
+
+# Обработка данных из WebApp
 @dp.message(lambda message: message.web_app_data is not None)
-async def handle_web_app_data(message: types.Message):
-    wallet_address = message.web_app_data.data
-    await message.answer(
-        f"✅ Кошелёк успешно подключен!\n"
-        f"Адрес: `{wallet_address}`",
-        parse_mode="Markdown"
-    )
-    # Здесь можно добавить логику работы с кошельком
+async def handle_webapp_data(message: types.Message):
+    try:
+        data = message.web_app_data.data  # Данные в формате JSON
+        amount = data.get("amount")  # Получаем сумму
+
+        await message.answer(f"✅ **Успешно!**\nВаш баланс пополнен на **{amount} RUB**.")
+
+        # Здесь можно добавить логику сохранения в БД
+        # Например: database.update_balance(user_id=message.from_user.id, amount=amount)
+
+    except Exception as e:
+        logging.error(f"Ошибка: {e}")
+        await message.answer("❌ **Ошибка!**\nПопробуйте позже.")
+
+
 
 async def main():
     await dp.start_polling(bot)
