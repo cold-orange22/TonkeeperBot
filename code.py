@@ -8,8 +8,7 @@ from aiogram.types import (
     WebAppInfo,
     LabeledPrice
 )
-from aiogram.utils.keyboard import InlineKeyboardBuilder
-import config
+import config  # Ваш конфиг с BOT_TOKEN
 
 bot = Bot(token=config.BOT_TOKEN)
 dp = Dispatcher()
@@ -19,7 +18,9 @@ dp = Dispatcher()
 async def cmd_start(message: types.Message):
     keyboard = ReplyKeyboardMarkup(
         keyboard=[
-            [KeyboardButton(text="Пополнить баланс", web_app=WebAppInfo(url=config.WEBAPP_URL))]
+            [KeyboardButton(text="Пополнить баланс", web_app=WebAppInfo(
+                url=f"{config.WEBAPP_URL}?user_id={message.from_user.id}"
+            ))]
         ],
         resize_keyboard=True
     )
@@ -36,7 +37,7 @@ async def get_invoice(message: types.Message):
         amount = int(message.get_args())
 
         if amount <= 0:
-            return await message.answer("❌ Сумма должна быть больше 0")
+            return await message.answer("error:Сумма должна быть больше 0")
 
         invoice_link = await bot.create_invoice_link(
             title="Покупка Telegram Stars",
