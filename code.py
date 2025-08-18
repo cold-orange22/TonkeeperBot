@@ -1,78 +1,99 @@
 import json
-from aiogram import Bot, Dispatcher, types
+import logging
+from aiogram import Bot, Dispatcher, types, F
 from aiogram.filters import Command
-import asyncio
 from aiogram.types import (
     ReplyKeyboardMarkup,
     KeyboardButton,
     WebAppInfo,
-    Message,
     LabeledPrice,
+    Message,
     PreCheckoutQuery,
     SuccessfulPayment
 )
+from aiogram.utils.keyboard import ReplyKeyboardBuilder
+
+import asyncio
 
 import config
 
-bot = Bot(token=config.BOT_TOKEN)
+# Настройки
+BOT_TOKEN = config.BOT_TOKEN  # Замените на реальный токен
+WEBAPP_URL = config.WEBAPP_URL  # URL вашего WebApp
+
+bot = Bot(token=BOT_TOKEN)
 dp = Dispatcher()
 
+
+# ==================== КОМАНДА /start ====================
 @dp.message(Command("start"))
 async def cmd_start(message: types.Message):
-    keyboard = ReplyKeyboardMarkup(
-        keyboard=[
-            [KeyboardButton(text="Пополнить баланс", web_app=WebAppInfo(url=config.WEBAPP_URL))]
-        ],
-        resize_keyboard=True
-    )
+    builder = ReplyKeyboardBuilder()
+    builder.add(KeyboardButton(
+        text="Купить Stars",
+        web_app=WebAppInfo(url=WEBAPP_URL)
+    ))
+
     await message.answer(
-        "💰 **Пополнение баланса**\n\n"
-        "Нажмите кнопку ниже, чтобы пополнить баланс.",
-        reply_markup=keyboard
+        "💰 <b>Покупка Telegram Stars</b>\n\n"
+        "Нажмите кнопку ниже, чтобы купить Stars:",
+        reply_markup=builder.as_markup(resize_keyboard=True)
     )
 
-@dp.message(lambda message: message.web_app_data is not None)
+
+# ==================== ОБРАБОТКА ДАННЫХ ИЗ WEBAPP ====================
+@dp.message(F.web_app_data)
 async def handle_webapp_data(message: types.Message):
     try:
         data = json.loads(message.web_app_data.data)
-        stars_amount = int(data.get("amount"))
+        amount = int(data["amount"])
+        user_id = message.from_user.id
 
-        if stars_amount <= 0:
-            await message.answer("❌ Количество Stars должно быть больше 0.")
-            return
-
-        # Отправляем инвойс
+        # Создаем инвойс для Stars (валюта XTR)
         await bot.send_invoice(
             chat_id=message.chat.id,
             title="Покупка Telegram Stars",
-            description=f"Покупка {stars_amount} Telegram Stars",
+            description=f"Покупка {amount} Stars",
+            payload=f"stars_{user_id}_{amount}",
             provider_token="",  # Для Stars оставляем пустым
             currency="XTR",
-            prices=[types.LabeledPrice(label="Stars", amount=stars_amount)],
-            payload=f"stars_purchase_{message.from_user.id}",
+            prices=[LabeledPrice(label="Stars", amount=amount)],
             need_name=False,
             need_phone_number=False,
             need_email=False,
             need_shipping_address=False,
-            is_flexible=False,
             max_tip_amount=0
         )
 
+    except ValueError:
+        await message.answer("❌ Введите корректное число!")
     except Exception as e:
-        print("Ошибка:", e)
-        await message.answer("❌ Ошибка при обработке запроса.")
+        logging.error(f"WebApp error: {e}")
+        await message.answer("❌ Ошибка при создании платежа")
+
+
+# ==================== ПРЕДВАРИТЕЛЬНАЯ ПРОВЕРКА ПЛАТЕЖА ====================
 @dp.pre_checkout_query()
-async def process_pre_checkout_query(pre_checkout_query: PreCheckoutQuery):
-    await bot.answer_pre_checkout_query(pre_checkout_query.id, ok=True)
+async def process_pre_checkout(pre_checkout: PreCheckoutQuery):
+    await bot.answer_pre_checkout_query(pre_checkout.id, ok=True)
 
-# Исправленный обработчик для успешного платежа (aiogram 3.x)
+
+# ==================== УСПЕШНЫЙ ПЛАТЕЖ ====================
 @dp.message(SuccessfulPayment)
-async def process_successful_payment(message: Message):
-    stars_amount = message.successful_payment.total_amount
-    await message.answer(f"✅ Успешно куплено {stars_amount} Telegram Stars!")
+async def process_payment(message: Message):
+    amount = message.successful_payment.total_amount // 1  # Stars всегда целые
+    await message.answer(
+        f"✅ <b>Покупка завершена!</b>\n"
+        f"Вы приобрели <code>{amount}</code> Telegram Stars"
+    )
 
+
+# ==================== ЗАПУСК БОТА ====================
 async def main():
+    await bot.delete_webhook(drop_pending_updates=True)
     await dp.start_polling(bot)
 
-if __name__ == '__main__':
+
+if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO)
     asyncio.run(main())
