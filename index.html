@@ -1,77 +1,51 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html>
 <head>
-    <meta charset="UTF-8">
-    <title>Оплата Stars</title>
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
     <style>
         body { font-family: Arial, sans-serif; padding: 20px; text-align: center; }
-        .container { max-width: 400px; margin: 0 auto; }
-        input { width: 100%; padding: 10px; margin: 10px 0; border: 1px solid #ddd; border-radius: 5px; }
-        button { background: #0088cc; color: white; border: none; padding: 12px; width: 100%; border-radius: 5px; cursor: pointer; }
-        #status { margin-top: 15px; padding: 10px; border-radius: 5px; display: none; }
-        .success { background: #dff0d8; color: #3c763d; }
-        .error { background: #f2dede; color: #a94442; }
+        button { background: #0088cc; color: white; border: none; padding: 12px 24px; border-radius: 5px; cursor: pointer; }
+        #status { margin-top: 15px; color: #d32f2f; }
     </style>
 </head>
 <body>
-    <div class="container">
-        <h2>Купить Telegram Stars</h2>
-        <input type="number" id="amount" min="1" placeholder="Сумма">
-        <button id="payButton">Оплатить</button>
-        <div id="status"></div>
-    </div>
+    <button id="payButton">Оплатить 100 Stars</button>
+    <div id="status"></div>
 
     <script>
         const tg = Telegram.WebApp;
         tg.expand();
 
         document.getElementById('payButton').addEventListener('click', async () => {
-            const amount = parseInt(document.getElementById('amount').value);
-            const status = document.getElementById('status');
-
-            if (!amount || amount <= 0) {
-                showStatus("Введите корректную сумму!", "error");
-                return;
-            }
+            const statusEl = document.getElementById('status');
+            statusEl.textContent = "Обработка запроса...";
 
             try {
-                const urlParams = new URLSearchParams(window.location.search);
-                const userId = urlParams.get('user_id');
-
                 const response = await fetch('/api/proxy', {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
+                    headers: {'Content-Type': 'application/json'},
                     body: JSON.stringify({
-                        user_id: userId,
-                        amount: amount,
-                        ngrok_url: "https://5ac9bb26f97d.ngrok-free.app"  // Замените на ваш ngrok-адрес
+                        user_id: tg.initDataUnsafe.user?.id || "unknown",
+                        amount: 100
                     })
                 });
 
                 const data = await response.json();
 
-                if (data.error) throw new Error(data.error);
+                if (!data.invoice_link) {
+                    throw new Error(data.error || "Не удалось создать платеж");
+                }
 
                 tg.openInvoice(data.invoice_link, (status) => {
-                    showStatus(
-                        status === 'paid' ? "✅ Успешно!" : "❌ Платеж не прошел",
-                        status === 'paid' ? "success" : "error"
-                    );
-                    if (status === 'paid') setTimeout(() => tg.close(), 1500);
+                    statusEl.textContent = status === 'paid'
+                        ? "✅ Платеж успешен!"
+                        : "❌ Платеж не прошел";
                 });
 
             } catch (error) {
-                showStatus(`Ошибка: ${error.message}`, "error");
+                statusEl.textContent = `Ошибка: ${error.message}`;
             }
         });
-
-        function showStatus(message, type) {
-            const status = document.getElementById('status');
-            status.textContent = message;
-            status.className = type;
-            status.style.display = 'block';
-        }
     </script>
 </body>
 </html>
