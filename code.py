@@ -8,56 +8,46 @@ from aiogram.types import (
     WebAppInfo,
     LabeledPrice
 )
-import config  # Ваш конфиг с BOT_TOKEN
+
+# Убедитесь что config.py существует и содержит BOT_TOKEN
+import config
 
 bot = Bot(token=config.BOT_TOKEN)
 dp = Dispatcher()
 
-
 @dp.message(Command("start"))
 async def cmd_start(message: types.Message):
+    webapp_url = f"{config.WEBAPP_URL}?user_id={message.from_user.id}"
     keyboard = ReplyKeyboardMarkup(
         keyboard=[
-            [KeyboardButton(text="Пополнить баланс", web_app=WebAppInfo(
-                url=f"{config.WEBAPP_URL}?user_id={message.from_user.id}"
-            ))]
+            [KeyboardButton(text="Пополнить баланс", web_app=WebAppInfo(url=webapp_url))]
         ],
         resize_keyboard=True
     )
     await message.answer(
-        "💰 **Пополнение баланса**\n\n"
-        "Нажмите кнопку ниже, чтобы пополнить баланс.",
+        "💰 Пополнение баланса\n\nНажмите кнопку ниже:",
         reply_markup=keyboard
     )
 
-
-@dp.message(Command("get_invoice"))
-async def get_invoice(message: types.Message):
+@dp.message(Command("create_invoice"))
+async def create_invoice(message: types.Message):
     try:
-        amount = int(message.get_args())
-
-        if amount <= 0:
-            return await message.answer("error:Сумма должна быть больше 0")
-
+        amount = int(message.text.split()[1])
         invoice_link = await bot.create_invoice_link(
-            title="Покупка Telegram Stars",
-            description=f"Покупка {amount} Telegram Stars",
+            title="Покупка Stars",
+            description=f"Покупка {amount} Stars",
             provider_token="",
             currency="XTR",
             prices=[LabeledPrice(label="Stars", amount=amount)],
-            payload=f"stars_purchase_{message.from_user.id}",
+            payload=f"user_{message.from_user.id}",
             max_tip_amount=0
         )
-
-        await message.answer(f"invoice:{invoice_link}")
-
+        await message.answer(invoice_link)
     except Exception as e:
-        await message.answer(f"error:{str(e)}")
-
+        await message.answer(f"Ошибка: {str(e)}")
 
 async def main():
     await dp.start_polling(bot)
-
 
 if __name__ == '__main__':
     asyncio.run(main())

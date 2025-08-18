@@ -3,125 +3,96 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Покупка Telegram Stars</title>
+    <title>Покупка Stars</title>
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
     <style>
-        /* Ваши стили остаются без изменений */
-        body {
-            font-family: Arial, sans-serif;
-            padding: 20px;
-            text-align: center;
-            background-color: #f5f5f5;
-        }
-        .container {
-            max-width: 400px;
-            margin: 0 auto;
-            background: white;
-            padding: 20px;
-            border-radius: 10px;
-            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
-        }
-        /* ... остальные стили ... */
+        body { font-family: Arial, sans-serif; padding: 20px; text-align: center; }
+        .container { max-width: 400px; margin: 0 auto; background: white; padding: 20px; border-radius: 10px; }
+        input { width: 100%; padding: 10px; margin: 10px 0; border: 1px solid #ddd; border-radius: 5px; }
+        button { background: #007aff; color: white; border: none; padding: 12px; border-radius: 5px; width: 100%; }
+        #status { margin-top: 20px; padding: 10px; border-radius: 5px; display: none; }
+        .error { background: #ffebee; color: #d32f2f; display: block !important; }
+        .success { background: #e8f5e9; color: #2e7d32; display: block !important; }
     </style>
 </head>
 <body>
     <div class="container">
-        <h1>Купить Telegram Stars</h1>
-
-        <div id="form-ui">
-            <p>Введите количество Stars:</p>
-            <input type="number" id="amount" placeholder="100" min="1">
-            <button id="submit-btn">Купить Stars</button>
-        </div>
-
-        <div id="payment-ui">
-            <p>Подтвердите оплату:</p>
-            <button id="pay-btn">Оплатить сейчас</button>
-            <button id="cancel-btn" class="secondary">Отмена</button>
-        </div>
-
-        <div id="status" class="status"></div>
+        <h1>Купить Stars</h1>
+        <input type="number" id="amount" placeholder="100" min="1">
+        <button id="buy-btn">Купить</button>
+        <div id="status"></div>
     </div>
 
     <script>
+        // Инициализация WebApp
         const tg = window.Telegram.WebApp;
         tg.expand();
         tg.enableClosingConfirmation();
+
+        // Элементы интерфейса
+        const amountInput = document.getElementById('amount');
+        const buyBtn = document.getElementById('buy-btn');
+        const statusDiv = document.getElementById('status');
 
         // Получаем user_id из URL
         const urlParams = new URLSearchParams(window.location.search);
         const userId = urlParams.get('user_id');
 
-        const formUI = document.getElementById('form-ui');
-        const paymentUI = document.getElementById('payment-ui');
-        const submitBtn = document.getElementById('submit-btn');
-        const payBtn = document.getElementById('pay-btn');
-        const cancelBtn = document.getElementById('cancel-btn');
-        const amountInput = document.getElementById('amount');
-        const statusDiv = document.getElementById('status');
+        // Ваш реальный токен бота (ЗАМЕНИТЕ НА СВОЙ)
+        const BOT_TOKEN = '8290625342:AAG-lItT34zs_6SebEUr3yu385YjUOwg0fM';
 
-        let currentInvoiceLink = null;
+        // Обработчик кнопки
+        buyBtn.addEventListener('click', async () => {
+            const amount = parseInt(amountInput.value);
 
-        async function getInvoiceLink(amount) {
+            if (!amount || amount <= 0) {
+                showStatus('Введите корректную сумму!', 'error');
+                return;
+            }
+
+            buyBtn.disabled = true;
+            showStatus('Создаем платеж...', 'info');
+
             try {
-                showStatus("Создание платежа...", "info");
-
-                // Используем fetch напрямую к вашему боту
-                const response = await fetch(`https://api.telegram.org/bot${8290625342:AAG-lItT34zs_6SebEUr3yu385YjUOwg0fM}/sendMessage`, {
+                // 1. Отправляем команду боту
+                const response = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`, {
                     method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json'
-                    },
+                    headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
                         chat_id: userId,
-                        text: `/get_invoice ${amount}`
+                        text: `/create_invoice ${amount}`
                     })
                 });
 
                 const result = await response.json();
 
-                if (result.ok && result.result.text.startsWith("invoice:")) {
-                    return result.result.text.replace("invoice:", "");
-                } else if (result.result.text.startsWith("error:")) {
-                    throw new Error(result.result.text.replace("error:", ""));
-                } else {
-                    throw new Error("Неизвестный ответ от сервера");
+                if (!result.ok) {
+                    throw new Error('Ошибка при создании платежа');
                 }
-            } catch (e) {
-                console.error("Ошибка получения invoice:", e);
-                throw e;
-            }
-        }
 
-        submitBtn.addEventListener('click', async function() {
-            const amount = parseInt(amountInput.value);
+                // 2. Получаем invoice_link из ответа бота
+                const invoice_link = result.result.text;
 
-            if (!amount || isNaN(amount) || amount <= 0) {
-                showStatus("Введите корректную сумму!", "error");
-                return;
-            }
+                // 3. Открываем платежную форму
+                tg.openInvoice(invoice_link, (status) => {
+                    if (status === 'paid') {
+                        showStatus('✅ Платеж успешен!', 'success');
+                        setTimeout(() => tg.close(), 2000);
+                    } else {
+                        showStatus('❌ Платеж не прошел', 'error');
+                        buyBtn.disabled = false;
+                    }
+                });
 
-            submitBtn.disabled = true;
-
-            try {
-                const invoiceLink = await getInvoiceLink(amount);
-                currentInvoiceLink = invoiceLink;
-
-                formUI.style.display = 'none';
-                paymentUI.style.display = 'block';
-                statusDiv.style.display = 'none';
-            } catch (e) {
-                showStatus(`Ошибка: ${e.message}`, "error");
-            } finally {
-                submitBtn.disabled = false;
+            } catch (error) {
+                showStatus(`Ошибка: ${error.message}`, 'error');
+                buyBtn.disabled = false;
             }
         });
 
-        // ... остальной JavaScript код без изменений ...
-
         function showStatus(message, type) {
             statusDiv.textContent = message;
-            statusDiv.className = `status ${type}`;
+            statusDiv.className = type;
             statusDiv.style.display = 'block';
         }
 
