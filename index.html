@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Пополнение баланса</title>
+    <title>Покупка Telegram Stars</title>
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
     <style>
         body {
@@ -41,46 +41,83 @@
         button:hover {
             background: #0066cc;
         }
+        .confirmation {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.5);
+            z-index: 100;
+            justify-content: center;
+            align-items: center;
+        }
+        .confirmation-content {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            width: 80%;
+            max-width: 300px;
+        }
     </style>
 </head>
 <body>
     <div class="container">
-        <h1>Пополнить баланс</h1>
-        <p>Введите сумму пополнения (RUB):</p>
+        <h1>Купить Telegram Stars</h1>
+        <p>Введите количество Stars:</p>
         <input type="number" id="amount" placeholder="100">
-        <button id="submit-btn">Пополнить</button>
+        <button id="submit-btn">Купить Stars</button>
+    </div>
+
+    <div class="confirmation" id="confirmation">
+        <div class="confirmation-content">
+            <h2>Подтверждение</h2>
+            <p id="confirmation-text">Вы уверены, что хотите купить <span id="stars-amount">0</span> Stars?</p>
+            <button id="confirm-btn">Подтвердить</button>
+            <button id="cancel-btn" style="background: #ff3b30; margin-top: 10px;">Отмена</button>
+        </div>
     </div>
 
     <script>
-        // Инициализация Telegram WebApp
         const tg = window.Telegram.WebApp;
-
-        // Развернуть WebApp на весь экран
         tg.expand();
 
-        // Получаем элементы DOM
         const submitBtn = document.getElementById('submit-btn');
         const amountInput = document.getElementById('amount');
+        const confirmation = document.getElementById('confirmation');
+        const confirmBtn = document.getElementById('confirm-btn');
+        const cancelBtn = document.getElementById('cancel-btn');
+        const starsAmount = document.getElementById('stars-amount');
 
-        // Вешаем обработчик на кнопку
         submitBtn.addEventListener('click', function() {
             const amount = amountInput.value;
 
-            if (!amount || isNaN(amount)) {
-                tg.showAlert("Введите корректную сумму!");
+            if (!amount || isNaN(amount) || amount <= 0) {
+                tg.showAlert("Введите корректное количество Stars!");
                 return;
             }
+
+            starsAmount.textContent = amount;
+            confirmation.style.display = 'flex';
+        });
+
+        confirmBtn.addEventListener('click', function() {
+            const amount = amountInput.value;
 
             // Отправляем данные в бота
             tg.sendData(JSON.stringify({
                 amount: amount
             }));
 
-            // Закрываем WebApp
-            tg.close();
+            // Не закрываем WebApp!
+            confirmation.style.display = 'none';
         });
 
-        // Инициализация WebApp
+        cancelBtn.addEventListener('click', function() {
+            confirmation.style.display = 'none';
+        });
+
         tg.ready();
     </script>
 </body>
