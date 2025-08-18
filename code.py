@@ -8,7 +8,6 @@ from aiogram.types import (
     WebAppInfo,
     LabeledPrice
 )
-from aiogram.utils.keyboard import InlineKeyboardBuilder
 import config
 
 bot = Bot(token=config.BOT_TOKEN)
@@ -35,10 +34,12 @@ async def handle_webapp_data(message: types.Message):
         stars_amount = int(data.get("amount"))
 
         if stars_amount <= 0:
-            await message.answer("❌ Количество Stars должно быть больше 0.")
-            return
+            return await bot.send_message(
+                chat_id=message.chat.id,
+                text=json.dumps({"error": "Amount must be positive"}),
+                reply_to_message_id=message.message_id
+            )
 
-        # Генерируем invoice_link
         invoice_link = await bot.create_invoice_link(
             title="Покупка Telegram Stars",
             description=f"Покупка {stars_amount} Telegram Stars",
@@ -49,15 +50,18 @@ async def handle_webapp_data(message: types.Message):
             max_tip_amount=0
         )
 
-        # Возвращаем invoice_link в WebApp
-        await message.answer(
-            json.dumps({"invoice_link": invoice_link}),
-            reply_markup=types.ReplyKeyboardRemove()
+        await bot.send_message(
+            chat_id=message.chat.id,
+            text=json.dumps({"invoice_link": invoice_link}),
+            reply_to_message_id=message.message_id
         )
 
     except Exception as e:
-        print("Ошибка:", e)
-        await message.answer(json.dumps({"error": str(e)}))
+        await bot.send_message(
+            chat_id=message.chat.id,
+            text=json.dumps({"error": str(e)}),
+            reply_to_message_id=message.message_id
+        )
 
 async def main():
     await dp.start_polling(bot)

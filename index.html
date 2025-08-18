@@ -41,6 +41,10 @@
         button:hover {
             background: #0066cc;
         }
+        #payment-container {
+            display: none;
+            margin-top: 20px;
+        }
         .status {
             margin-top: 20px;
             padding: 10px;
@@ -59,9 +63,18 @@
 <body>
     <div class="container">
         <h1>Купить Telegram Stars</h1>
-        <p>Введите количество Stars:</p>
-        <input type="number" id="amount" placeholder="100" min="1">
-        <button id="submit-btn">Купить Stars</button>
+        <div id="form-container">
+            <p>Введите количество Stars:</p>
+            <input type="number" id="amount" placeholder="100" min="1">
+            <button id="submit-btn">Купить Stars</button>
+        </div>
+
+        <div id="payment-container">
+            <p>Готово к оплате!</p>
+            <button id="pay-btn">Оплатить сейчас</button>
+            <button id="cancel-btn">Отмена</button>
+        </div>
+
         <div id="status" class="status" style="display: none;"></div>
     </div>
 
@@ -70,9 +83,15 @@
         tg.expand();
         tg.enableClosingConfirmation();
 
+        const formContainer = document.getElementById('form-container');
+        const paymentContainer = document.getElementById('payment-container');
         const submitBtn = document.getElementById('submit-btn');
+        const payBtn = document.getElementById('pay-btn');
+        const cancelBtn = document.getElementById('cancel-btn');
         const amountInput = document.getElementById('amount');
         const statusDiv = document.getElementById('status');
+
+        let currentInvoiceLink = null;
 
         submitBtn.addEventListener('click', async function() {
             const amount = parseInt(amountInput.value);
@@ -83,45 +102,79 @@
             }
 
             showStatus("Создание платежа...", "info");
+            submitBtn.disabled = true;
 
             try {
                 // Отправляем данные в бота
                 tg.sendData(JSON.stringify({ amount: amount }));
 
-                // Ждем ответ от бота
-                tg.onEvent('web_app_data_received', (event) => {
+                // Обработчик ответа от бота
+                const handleWebAppData = (event) => {
                     try {
                         const data = JSON.parse(event.data);
 
                         if (data.error) {
                             showStatus(`Ошибка: ${data.error}`, "error");
+                            submitBtn.disabled = false;
                             return;
                         }
 
                         if (!data.invoice_link) {
                             showStatus("Не удалось получить платежную ссылку", "error");
+                            submitBtn.disabled = false;
                             return;
                         }
 
-                        // Открываем платежное окно
-                        tg.openInvoice(data.invoice_link, (status) => {
-                            if (status === 'paid') {
-                                showStatus("✅ Платеж успешно завершен!", "success");
-                                setTimeout(() => tg.close(), 2000);
-                            } else if (status === 'failed') {
-                                showStatus("❌ Платеж не прошел", "error");
-                            } else if (status === 'cancelled') {
-                                showStatus("❌ Платеж отменен", "error");
-                            }
-                        });
+                        currentInvoiceLink = data.invoice_link;
+                        formContainer.style.display = 'none';
+                        paymentContainer.style.display = 'block';
+                        showStatus("Готово к оплате!", "success");
+
+                        // Удаляем обработчик после первого использования
+                        tg.offEvent('web_app_data_received', handleWebAppData);
                     } catch (e) {
                         showStatus(`Ошибка обработки: ${e.message}`, "error");
+                        submitBtn.disabled = false;
                     }
-                });
+                };
+
+                tg.onEvent('web_app_data_received', handleWebAppData);
+
             } catch (e) {
                 showStatus(`Ошибка: ${e.message}`, "error");
+                submitBtn.disabled = false;
             }
         });
+
+        payBtn.addEventListener('click', function() {
+            if (!currentInvoiceLink) {
+                showStatus("Платежная ссылка не найдена", "error");
+                return;
+            }
+
+            tg.openInvoice(currentInvoiceLink, (status) => {
+                if (status === 'paid') {
+                    showStatus("✅ Платеж успешно завершен!", "success");
+                    setTimeout(() => tg.close(), 2000);
+                } else if (status === 'failed') {
+                    showStatus("❌ Платеж не прошел", "error");
+                    resetForm();
+                } else if (status === 'cancelled') {
+                    showStatus("❌ Платеж отменен", "error");
+                    resetForm();
+                }
+            });
+        });
+
+        cancelBtn.addEventListener('click', resetForm);
+
+        function resetForm() {
+            formContainer.style.display = 'block';
+            paymentContainer.style.display = 'none';
+            submitBtn.disabled = false;
+            currentInvoiceLink = null;
+            statusDiv.style.display = 'none';
+        }
 
         function showStatus(message, type) {
             statusDiv.style.display = "block";
