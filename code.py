@@ -8,10 +8,12 @@ from aiogram.types import (
     WebAppInfo,
     LabeledPrice
 )
+from aiogram.utils.keyboard import InlineKeyboardBuilder
 import config
 
 bot = Bot(token=config.BOT_TOKEN)
 dp = Dispatcher()
+
 
 @dp.message(Command("start"))
 async def cmd_start(message: types.Message):
@@ -27,44 +29,34 @@ async def cmd_start(message: types.Message):
         reply_markup=keyboard
     )
 
-@dp.message(lambda message: message.web_app_data is not None)
-async def handle_webapp_data(message: types.Message):
-    try:
-        data = json.loads(message.web_app_data.data)
-        stars_amount = int(data.get("amount"))
 
-        if stars_amount <= 0:
-            return await bot.send_message(
-                chat_id=message.chat.id,
-                text=json.dumps({"error": "Amount must be positive"}),
-                reply_to_message_id=message.message_id
-            )
+@dp.message(Command("get_invoice"))
+async def get_invoice(message: types.Message):
+    try:
+        amount = int(message.get_args())
+
+        if amount <= 0:
+            return await message.answer("❌ Сумма должна быть больше 0")
 
         invoice_link = await bot.create_invoice_link(
             title="Покупка Telegram Stars",
-            description=f"Покупка {stars_amount} Telegram Stars",
-            provider_token="",  # Для Stars оставляем пустым
+            description=f"Покупка {amount} Telegram Stars",
+            provider_token="",
             currency="XTR",
-            prices=[LabeledPrice(label="Stars", amount=stars_amount)],
+            prices=[LabeledPrice(label="Stars", amount=amount)],
             payload=f"stars_purchase_{message.from_user.id}",
             max_tip_amount=0
         )
 
-        await bot.send_message(
-            chat_id=message.chat.id,
-            text=json.dumps({"invoice_link": invoice_link}),
-            reply_to_message_id=message.message_id
-        )
+        await message.answer(f"invoice:{invoice_link}")
 
     except Exception as e:
-        await bot.send_message(
-            chat_id=message.chat.id,
-            text=json.dumps({"error": str(e)}),
-            reply_to_message_id=message.message_id
-        )
+        await message.answer(f"error:{str(e)}")
+
 
 async def main():
     await dp.start_polling(bot)
+
 
 if __name__ == '__main__':
     asyncio.run(main())

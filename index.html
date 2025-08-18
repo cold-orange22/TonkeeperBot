@@ -37,45 +37,53 @@
             font-size: 16px;
             cursor: pointer;
             width: 100%;
+            margin-top: 10px;
         }
         button:hover {
             background: #0066cc;
         }
-        #payment-container {
-            display: none;
-            margin-top: 20px;
+        button.secondary {
+            background: #f1f1f1;
+            color: #333;
         }
         .status {
             margin-top: 20px;
             padding: 10px;
             border-radius: 5px;
+            display: none;
         }
         .success {
             background-color: #d4edda;
             color: #155724;
+            display: block;
         }
         .error {
             background-color: #f8d7da;
             color: #721c24;
+            display: block;
+        }
+        #payment-ui {
+            display: none;
         }
     </style>
 </head>
 <body>
     <div class="container">
         <h1>Купить Telegram Stars</h1>
-        <div id="form-container">
+
+        <div id="form-ui">
             <p>Введите количество Stars:</p>
             <input type="number" id="amount" placeholder="100" min="1">
             <button id="submit-btn">Купить Stars</button>
         </div>
 
-        <div id="payment-container">
-            <p>Готово к оплате!</p>
+        <div id="payment-ui">
+            <p>Подтвердите оплату:</p>
             <button id="pay-btn">Оплатить сейчас</button>
-            <button id="cancel-btn">Отмена</button>
+            <button id="cancel-btn" class="secondary">Отмена</button>
         </div>
 
-        <div id="status" class="status" style="display: none;"></div>
+        <div id="status" class="status"></div>
     </div>
 
     <script>
@@ -83,8 +91,8 @@
         tg.expand();
         tg.enableClosingConfirmation();
 
-        const formContainer = document.getElementById('form-container');
-        const paymentContainer = document.getElementById('payment-container');
+        const formUI = document.getElementById('form-ui');
+        const paymentUI = document.getElementById('payment-ui');
         const submitBtn = document.getElementById('submit-btn');
         const payBtn = document.getElementById('pay-btn');
         const cancelBtn = document.getElementById('cancel-btn');
@@ -92,6 +100,34 @@
         const statusDiv = document.getElementById('status');
 
         let currentInvoiceLink = null;
+
+        async function getInvoiceLink(amount) {
+            try {
+                const initData = tg.initData;
+                const response = await fetch(`https://api.telegram.org/bot${config.BOT_TOKEN}/sendMessage`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        chat_id: tg.initDataUnsafe.user.id,
+                        text: `/get_invoice ${amount}`
+                    })
+                });
+
+                const result = await response.json();
+                if (result.ok && result.result.text.startsWith("invoice:")) {
+                    return result.result.text.replace("invoice:", "");
+                } else if (result.ok && result.result.text.startsWith("error:")) {
+                    throw new Error(result.result.text.replace("error:", ""));
+                } else {
+                    throw new Error("Неизвестный ответ от сервера");
+                }
+            } catch (e) {
+                console.error("Ошибка получения invoice:", e);
+                throw e;
+            }
+        }
 
         submitBtn.addEventListener('click', async function() {
             const amount = parseInt(amountInput.value);
@@ -101,83 +137,53 @@
                 return;
             }
 
-            showStatus("Создание платежа...", "info");
             submitBtn.disabled = true;
+            showStatus("Создание платежа...", "info");
 
             try {
-                // Отправляем данные в бота
-                tg.sendData(JSON.stringify({ amount: amount }));
+                const invoiceLink = await getInvoiceLink(amount);
+                currentInvoiceLink = invoiceLink;
 
-                // Обработчик ответа от бота
-                const handleWebAppData = (event) => {
-                    try {
-                        const data = JSON.parse(event.data);
-
-                        if (data.error) {
-                            showStatus(`Ошибка: ${data.error}`, "error");
-                            submitBtn.disabled = false;
-                            return;
-                        }
-
-                        if (!data.invoice_link) {
-                            showStatus("Не удалось получить платежную ссылку", "error");
-                            submitBtn.disabled = false;
-                            return;
-                        }
-
-                        currentInvoiceLink = data.invoice_link;
-                        formContainer.style.display = 'none';
-                        paymentContainer.style.display = 'block';
-                        showStatus("Готово к оплате!", "success");
-
-                        // Удаляем обработчик после первого использования
-                        tg.offEvent('web_app_data_received', handleWebAppData);
-                    } catch (e) {
-                        showStatus(`Ошибка обработки: ${e.message}`, "error");
-                        submitBtn.disabled = false;
-                    }
-                };
-
-                tg.onEvent('web_app_data_received', handleWebAppData);
-
+                formUI.style.display = 'none';
+                paymentUI.style.display = 'block';
+                statusDiv.style.display = 'none';
             } catch (e) {
                 showStatus(`Ошибка: ${e.message}`, "error");
+            } finally {
                 submitBtn.disabled = false;
             }
         });
 
         payBtn.addEventListener('click', function() {
             if (!currentInvoiceLink) {
-                showStatus("Платежная ссылка не найдена", "error");
+                showStatus("Ошибка: платежная ссылка не найдена", "error");
                 return;
             }
 
-            tg.openInvoice(currentInvoiceLink, (status) => {
+            tg.openInvoice(currentInvoiceLink, function(status) {
                 if (status === 'paid') {
                     showStatus("✅ Платеж успешно завершен!", "success");
                     setTimeout(() => tg.close(), 2000);
                 } else if (status === 'failed') {
                     showStatus("❌ Платеж не прошел", "error");
-                    resetForm();
+                    resetUI();
                 } else if (status === 'cancelled') {
                     showStatus("❌ Платеж отменен", "error");
-                    resetForm();
+                    resetUI();
                 }
             });
         });
 
-        cancelBtn.addEventListener('click', resetForm);
+        cancelBtn.addEventListener('click', resetUI);
 
-        function resetForm() {
-            formContainer.style.display = 'block';
-            paymentContainer.style.display = 'none';
-            submitBtn.disabled = false;
-            currentInvoiceLink = null;
+        function resetUI() {
+            formUI.style.display = 'block';
+            paymentUI.style.display = 'none';
             statusDiv.style.display = 'none';
+            currentInvoiceLink = null;
         }
 
         function showStatus(message, type) {
-            statusDiv.style.display = "block";
             statusDiv.textContent = message;
             statusDiv.className = `status ${type}`;
         }
