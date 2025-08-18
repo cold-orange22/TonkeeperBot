@@ -1,3 +1,4 @@
-flask
-python-dotenv
-aiogram>=3.0
+aiogram==3.0.0b7
+flask==2.3.2
+python-dotenv==1.0.0
+gunicorn==20.1.0
