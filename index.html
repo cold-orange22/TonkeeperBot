@@ -2,128 +2,76 @@
 <html lang="ru">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Покупка Stars</title>
+    <title>Оплата Stars</title>
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
     <style>
-        body {
-            font-family: Arial, sans-serif;
-            padding: 20px;
-            text-align: center;
-        }
-        .container {
-            max-width: 400px;
-            margin: 0 auto;
-        }
-        input {
-            width: 100%;
-            padding: 10px;
-            margin: 10px 0;
-            border: 1px solid #ddd;
-            border-radius: 5px;
-        }
-        button {
-            background: #0088cc;
-            color: white;
-            border: none;
-            padding: 12px;
-            width: 100%;
-            border-radius: 5px;
-            cursor: pointer;
-        }
-        #status {
-            margin-top: 15px;
-            padding: 10px;
-            display: none;
-            border-radius: 5px;
-        }
-        .success {
-            background: #dff0d8;
-            color: #3c763d;
-            display: block;
-        }
-        .error {
-            background: #f2dede;
-            color: #a94442;
-            display: block;
-        }
+        body { font-family: Arial, sans-serif; padding: 20px; text-align: center; }
+        .container { max-width: 400px; margin: 0 auto; }
+        input { width: 100%; padding: 10px; margin: 10px 0; border: 1px solid #ddd; border-radius: 5px; }
+        button { background: #0088cc; color: white; border: none; padding: 12px; width: 100%; border-radius: 5px; cursor: pointer; }
+        #status { margin-top: 15px; padding: 10px; border-radius: 5px; display: none; }
+        .success { background: #dff0d8; color: #3c763d; }
+        .error { background: #f2dede; color: #a94442; }
     </style>
 </head>
 <body>
     <div class="container">
-        <h2>Покупка Telegram Stars</h2>
-        <input type="number" id="amount" min="1" placeholder="Введите сумму">
+        <h2>Купить Telegram Stars</h2>
+        <input type="number" id="amount" min="1" placeholder="Сумма">
         <button id="payButton">Оплатить</button>
         <div id="status"></div>
     </div>
 
     <script>
-        const tg = window.Telegram.WebApp;
+        const tg = Telegram.WebApp;
         tg.expand();
-        tg.enableClosingConfirmation();
 
-        document.getElementById('payButton').addEventListener('click', function() {
+        document.getElementById('payButton').addEventListener('click', async () => {
             const amount = parseInt(document.getElementById('amount').value);
-            const statusDiv = document.getElementById('status');
+            const status = document.getElementById('status');
 
             if (!amount || amount <= 0) {
-                statusDiv.textContent = "Введите корректную сумму!";
-                statusDiv.className = "error";
-                statusDiv.style.display = "block";
+                showStatus("Введите корректную сумму!", "error");
                 return;
             }
 
-            // 1. Создаем скрытый iframe для обхода CSP
-            const iframe = document.createElement('iframe');
-            iframe.style.display = 'none';
-            iframe.sandbox = 'allow-scripts allow-same-origin';
-            iframe.srcdoc = `
-                <script>
-                    fetch('https://api.telegram.org/bot${tg.initDataUnsafe.token}/sendMessage', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({
-                            chat_id: ${tg.initDataUnsafe.user.id},
-                            text: '/get_payment ' + ${amount}
-                        })
+            try {
+                const urlParams = new URLSearchParams(window.location.search);
+                const userId = urlParams.get('user_id');
+
+                const response = await fetch('/api/proxy', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        user_id: userId,
+                        amount: amount,
+                        ngrok_url: "https://5ac9bb26f97d.ngrok-free.app"  // Замените на ваш ngrok-адрес
                     })
-                    .then(response => response.json())
-                    .then(data => {
-                        window.parent.postMessage({
-                            type: 'payment_link',
-                            link: data.result?.text
-                        }, '*');
-                    });
-                <\/script>
-            `;
+                });
 
-            document.body.appendChild(iframe);
+                const data = await response.json();
 
-            // 2. Обработчик ответа от iframe
-            window.addEventListener('message', function(event) {
-                if (event.data.type === 'payment_link') {
-                    if (event.data.link && event.data.link.startsWith('https://t.me/')) {
-                        tg.openInvoice(event.data.link, function(status) {
-                            statusDiv.style.display = "block";
-                            if (status === 'paid') {
-                                statusDiv.textContent = "✅ Платеж успешно завершен!";
-                                statusDiv.className = "success";
-                                setTimeout(() => tg.close(), 1500);
-                            } else {
-                                statusDiv.textContent = "❌ Платеж не прошел";
-                                statusDiv.className = "error";
-                            }
-                        });
-                    } else {
-                        statusDiv.textContent = "Ошибка: " + (event.data.link || "неверный формат ссылки");
-                        statusDiv.className = "error";
-                        statusDiv.style.display = "block";
-                    }
-                }
-            });
+                if (data.error) throw new Error(data.error);
+
+                tg.openInvoice(data.invoice_link, (status) => {
+                    showStatus(
+                        status === 'paid' ? "✅ Успешно!" : "❌ Платеж не прошел",
+                        status === 'paid' ? "success" : "error"
+                    );
+                    if (status === 'paid') setTimeout(() => tg.close(), 1500);
+                });
+
+            } catch (error) {
+                showStatus(`Ошибка: ${error.message}`, "error");
+            }
         });
 
-        tg.ready();
+        function showStatus(message, type) {
+            const status = document.getElementById('status');
+            status.textContent = message;
+            status.className = type;
+            status.style.display = 'block';
+        }
     </script>
 </body>
 </html>
