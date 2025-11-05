@@ -1,98 +1,752 @@
 <!DOCTYPE html>
-<html>
+<html lang="ru">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Оплата Stars</title>
+    <title>TON Кошелек - MAINNET</title>
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <script src="https://unpkg.com/@tonconnect/ui@latest/dist/tonconnect-ui.min.js"></script>
     <style>
         body {
-            font-family: Arial, sans-serif;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
             padding: 20px;
             max-width: 500px;
             margin: 0 auto;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
         }
         .container {
-            display: flex;
-            flex-direction: column;
-            gap: 15px;
+            background: rgba(255, 255, 255, 0.95);
+            padding: 25px;
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+            backdrop-filter: blur(10px);
+            text-align: center;
         }
-        input {
-            padding: 10px;
-            font-size: 16px;
-            border: 1px solid #ccc;
-            border-radius: 5px;
+        .ton-connect-container {
+            margin-bottom: 25px;
         }
-        button {
+        .error {
+            color: #ff4757;
+            background: #ffe6e6;
             padding: 12px;
-            background-color: #0088cc;
+            border-radius: 10px;
+            margin: 15px 0;
+            display: none;
+            border-left: 4px solid #ff4757;
+        }
+        .success {
+            color: #2ed573;
+            background: #e6ffe6;
+            padding: 12px;
+            border-radius: 10px;
+            margin: 15px 0;
+            display: none;
+            border-left: 4px solid #2ed573;
+        }
+        .balance-section {
+            margin: 25px 0;
+            padding: 20px;
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            border-radius: 15px;
+            color: white;
+            text-align: center;
+        }
+        .payment-section {
+            margin-top: 25px;
+            padding: 25px;
+            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+            border-radius: 15px;
+            color: white;
+        }
+        .withdraw-section {
+            margin-top: 25px;
+            padding: 25px;
+            background: linear-gradient(135deg, #ff6b6b 0%, #ee5a52 100%);
+            border-radius: 15px;
+            color: white;
+        }
+        .payment-input, .withdraw-input {
+            padding: 15px;
+            width: 100%;
+            box-sizing: border-box;
+            border-radius: 10px;
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            margin-bottom: 20px;
+            font-size: 16px;
+            background: rgba(255, 255, 255, 0.9);
+            color: #333;
+        }
+        .payment-btn, .withdraw-btn {
+            background: linear-gradient(135deg, #ff6b6b 0%, #ee5a52 100%);
             color: white;
             border: none;
-            border-radius: 5px;
-            font-size: 16px;
+            padding: 16px 30px;
+            border-radius: 10px;
             cursor: pointer;
+            width: 100%;
+            font-size: 16px;
+            font-weight: bold;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(255, 107, 107, 0.4);
         }
-        button:disabled {
-            background-color: #cccccc;
+        .payment-btn:hover, .withdraw-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(255, 107, 107, 0.6);
+        }
+        .payment-btn:disabled, .withdraw-btn:disabled {
+            background: #ccc;
+            transform: none;
+            box-shadow: none;
             cursor: not-allowed;
+        }
+        .payment-status, .withdraw-status {
+            margin-top: 20px;
+            padding: 15px;
+            border-radius: 10px;
+            text-align: center;
+            display: none;
+            font-size: 14px;
+            line-height: 1.5;
+            background: rgba(255, 255, 255, 0.2);
+        }
+        .loading {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #0088cc;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-right: 10px;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        .transaction-history {
+            margin-top: 25px;
+            padding: 20px;
+            background: linear-gradient(135deg, #a8edea 0%, #fed6e3 100%);
+            border-radius: 15px;
+            display: none;
+        }
+        .transaction-item {
+            padding: 12px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.3);
+            text-align: left;
+            background: rgba(255, 255, 255, 0.2);
+            margin: 8px 0;
+            border-radius: 8px;
+        }
+        .refresh-btn {
+            margin-top: 15px;
+            padding: 10px 20px;
+            background: rgba(255, 255, 255, 0.3);
+            color: #333;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        .refresh-btn:hover {
+            background: rgba(255, 255, 255, 0.5);
+        }
+        h2, h3 {
+            color: #2c3e50;
+            margin-bottom: 20px;
+        }
+        .mainnet-badge {
+            background: #0088cc;
+            color: white;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: bold;
+            margin-left: 10px;
+        }
+        .min-amount-info {
+            font-size: 12px;
+            color: rgba(255, 255, 255, 0.8);
+            margin-top: -15px;
+            margin-bottom: 15px;
         }
     </style>
 </head>
 <body>
     <div class="container">
-        <h2>Оплата Stars</h2>
-        <p>Введите количество Stars для оплаты:</p>
-        <input type="number" id="amount" min="1" placeholder="Количество Stars">
-        <button id="payButton" disabled>Оплатить Stars</button>
+        <h2>💰 TON Кошелек <span class="mainnet-badge">MAINNET</span></h2>
+
+        <div class="ton-connect-container">
+            <div id="tonConnectButton"></div>
+        </div>
+
+        <div id="balanceSection" class="balance-section" style="display: none;">
+            <h3>💎 Ваш баланс</h3>
+            <div id="currentBalance" style="font-size: 32px; font-weight: bold; margin: 15px 0;">
+                Загрузка...
+            </div>
+            <button onclick="loadBalanceManual()" class="refresh-btn">
+                🔄 Обновить баланс
+            </button>
+        </div>
+
+        <div id="withdrawSection" class="withdraw-section" style="display: none;">
+            <h3>💸 Вывести TON</h3>
+            <input type="number" id="withdrawAmount" class="withdraw-input"
+                   placeholder="Введите сумму для вывода" min="0.3" step="0.01">
+            <div class="min-amount-info">Минимальная сумма вывода: 0.3 TON</div>
+            <button id="withdrawBtn" class="withdraw-btn">
+                <span id="withdrawBtnText">💸 Вывести TON</span>
+                <span id="withdrawBtnLoading" class="loading" style="display: none;"></span>
+            </button>
+            <div id="withdrawStatus" class="withdraw-status"></div>
+        </div>
+
+        <div id="paymentSection" class="payment-section" style="display: none;">
+            <h3>💳 Пополнить баланс</h3>
+            <input type="number" id="paymentAmount" class="payment-input"
+                   placeholder="Введите сумму TON" min="0.1" step="0.1">
+            <button id="paymentBtn" class="payment-btn">
+                <span id="btnText">📤 Пополнить через TON Connect</span>
+                <span id="btnLoading" class="loading" style="display: none;"></span>
+            </button>
+            <div id="paymentStatus" class="payment-status"></div>
+        </div>
+
+        <div id="transactionHistory" class="transaction-history">
+            <h3>📊 История транзакций</h3>
+            <div id="transactionsList"></div>
+        </div>
+
+        <div id="errorMessage" class="error"></div>
+        <div id="successMessage" class="success"></div>
     </div>
 
-    <script>
-        const tg = window.Telegram.WebApp;
-        tg.expand();
+<script>
+    const BASE_URL = window.location.origin;
+    const tg = window.Telegram.WebApp;
+    tg.expand();
+    tg.enableClosingConfirmation();
+    const userId = tg.initDataUnsafe.user?.id;
 
-        const amountInput = document.getElementById('amount');
-        const payButton = document.getElementById('payButton');
+    let tonConnectUI = null;
+    let WALLET_ADDRESS = '';
+    let MIN_WITHDRAWAL_AMOUNT = 0.3;
 
-        amountInput.addEventListener('input', () => {
-            payButton.disabled = !amountInput.value || amountInput.value < 1;
-        });
+    const errorMessage = document.getElementById('errorMessage');
+    const successMessage = document.getElementById('successMessage');
+    const paymentSection = document.getElementById('paymentSection');
+    const balanceSection = document.getElementById('balanceSection');
+    const withdrawSection = document.getElementById('withdrawSection');
+    const transactionHistory = document.getElementById('transactionHistory');
+    const paymentAmount = document.getElementById('paymentAmount');
+    const paymentBtn = document.getElementById('paymentBtn');
+    const paymentStatus = document.getElementById('paymentStatus');
+    const btnText = document.getElementById('btnText');
+    const btnLoading = document.getElementById('btnLoading');
+    const withdrawAmount = document.getElementById('withdrawAmount');
+    const withdrawBtn = document.getElementById('withdrawBtn');
+    const withdrawStatus = document.getElementById('withdrawStatus');
+    const withdrawBtnText = document.getElementById('withdrawBtnText');
+    const withdrawBtnLoading = document.getElementById('withdrawBtnLoading');
 
-        payButton.addEventListener('click', async () => {
-            const amount = parseInt(amountInput.value);
-            if (isNaN(amount) || amount < 1) {
-                alert('Пожалуйста, введите корректное количество Stars');
+    function showMessage(message, type) {
+        errorMessage.style.display = 'none';
+        successMessage.style.display = 'none';
+
+        const element = type === 'error' ? errorMessage : successMessage;
+        element.textContent = message;
+        element.style.display = 'block';
+
+        if (type === 'success') {
+            setTimeout(() => {
+                element.style.display = 'none';
+            }, 5000);
+        }
+    }
+
+    function setButtonLoading(loading, isWithdraw = false) {
+        if (isWithdraw) {
+            if (loading) {
+                withdrawBtnText.style.display = 'none';
+                withdrawBtnLoading.style.display = 'inline-block';
+                withdrawBtn.disabled = true;
+            } else {
+                withdrawBtnText.style.display = 'inline-block';
+                withdrawBtnLoading.style.display = 'none';
+                withdrawBtn.disabled = false;
+            }
+        } else {
+            if (loading) {
+                btnText.style.display = 'none';
+                btnLoading.style.display = 'inline-block';
+                paymentBtn.disabled = true;
+            } else {
+                btnText.style.display = 'inline-block';
+                btnLoading.style.display = 'none';
+                paymentBtn.disabled = false;
+            }
+        }
+    }
+
+    function toNano(amount) {
+        return Math.floor(amount * 1000000000);
+    }
+
+    async function sendTonTransaction(amount) {
+        if (!amount || amount <= 0) {
+            showMessage('Введите корректную сумму', 'error');
+            return;
+        }
+
+        if (!tonConnectUI.connected) {
+            showMessage('Сначала подключите кошелек', 'error');
+            return;
+        }
+
+        if (!WALLET_ADDRESS) {
+            showMessage('Адрес кошелька не загружен', 'error');
+            return;
+        }
+
+        try {
+            paymentStatus.style.display = 'block';
+            paymentStatus.innerHTML = '🔄 Подготовка транзакции...';
+            paymentStatus.style.backgroundColor = 'rgba(255, 193, 7, 0.2)';
+            paymentStatus.style.color = '#856404';
+            setButtonLoading(true);
+
+            const amountInNano = toNano(amount);
+
+            paymentStatus.innerHTML = `
+                🔄 Подготовка транзакции...<br>
+            `;
+
+            // 1. Получаем payload с сервера
+            const payloadResponse = await fetch(`${BASE_URL}/generate-payload?user_id=${userId}&amount=${amount}`);
+            const payloadData = await payloadResponse.json();
+
+            if (payloadData.status !== 'success') {
+                throw new Error('Не удалось сгенерировать payload');
+            }
+
+            const transaction = {
+                validUntil: Math.floor(Date.now() / 1000) + 3600,
+                messages: [
+                    {
+                        address: WALLET_ADDRESS,
+                        amount: amountInNano.toString(),
+                        payload: payloadData.payload
+                    }
+                ]
+            };
+
+            const result = await tonConnectUI.sendTransaction(transaction);
+
+            paymentStatus.innerHTML = '✅ Транзакция отправлена! Ожидаем подтверждения в блокчейне...';
+            paymentStatus.style.backgroundColor = 'rgba(40, 167, 69, 0.2)';
+            paymentStatus.style.color = '#28a745';
+
+            showMessage('✅ Транзакция отправлена в блокчейн MAINNET', 'success');
+            paymentAmount.value = '';
+
+            // Обновляем баланс и историю после транзакции
+            setTimeout(() => {
+                loadBalance(); // Автоматическое обновление
+                loadTransactionHistory();
+            }, 5000);
+
+            setTimeout(() => {
+                paymentStatus.style.display = 'none';
+            }, 10000);
+
+        } catch (error) {
+            // Пропускаем ошибки, связанные с отклонением транзакции пользователем
+            if (error.message.includes('TON_CONNECT_SDK_ERROR') ||
+                error.message.includes('Transaction was not sent') ||
+                error.message.includes('Rejected') ||
+                error.message.includes('declined') ||
+                error.message.includes('aborted')) {
+
+                // Специальная обработка отмены транзакции
+                showMessage('❌ Отмена транзакции', 'error');
+                paymentStatus.innerHTML = '❌ Отмена транзакции';
+                paymentStatus.style.backgroundColor = 'rgba(108, 117, 125, 0.2)';
+                paymentStatus.style.color = '#6c757d';
+            } else {
+                // Для других ошибок показываем сообщение
+                let errorMessageText = 'Ошибка при отправке транзакции';
+
+                if (error.message.includes('insufficient')) {
+                    errorMessageText = 'Недостаточно средств на кошельке';
+                } else {
+                    errorMessageText = `Ошибка: ${error.message}`;
+                }
+
+                showMessage(errorMessageText, 'error');
+                paymentStatus.innerHTML = `❌ ${errorMessageText}`;
+                paymentStatus.style.backgroundColor = 'rgba(220, 53, 69, 0.2)';
+                paymentStatus.style.color = '#dc3545';
+            }
+        } finally {
+            setButtonLoading(false);
+            // Скрываем статус через короткую задержку
+            setTimeout(() => {
+                paymentStatus.style.display = 'none';
+            }, 3000);
+        }
+    }
+
+    async function withdrawTon() {
+        if (!tonConnectUI.connected) {
+            showMessage('Сначала подключите кошелек', 'error');
+            return;
+        }
+
+        const amount = parseFloat(withdrawAmount.value);
+
+        if (!amount || amount <= 0) {
+            showMessage('Введите корректную сумму', 'error');
+            return;
+        }
+
+        if (amount < MIN_WITHDRAWAL_AMOUNT) {
+            showMessage(`Минимальная сумма вывода: ${MIN_WITHDRAWAL_AMOUNT} TON`, 'error');
+            return;
+        }
+
+        try {
+            const response = await fetch(`${BASE_URL}/get-balance?user_id=${userId}`);
+            const data = await response.json();
+
+            if (data.status !== 'success' || !data.balance) {
+                showMessage('Ошибка получения баланса', 'error');
                 return;
             }
 
-            payButton.disabled = true;
-            payButton.textContent = 'Обработка...';
-
-            try {
-                const response = await fetch('/process_payment', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                    },
-                    body: JSON.stringify({
-                        user_id: tg.initDataUnsafe.user?.id,
-                        amount: amount
-                    })
-                });
-
-                const result = await response.json();
-
-                if (result.status === 'success') {
-                    tg.showAlert(`Оплата ${amount} Stars успешно инициирована!`);
-                    setTimeout(() => tg.close(), 1500);
-                } else {
-                    throw new Error(result.message || 'Неизвестная ошибка');
-                }
-            } catch (error) {
-                alert(`Ошибка: ${error.message}`);
-                payButton.disabled = false;
-                payButton.textContent = 'Оплатить Stars';
+            const balance = parseFloat(data.balance);
+            if (balance < amount) {
+                showMessage('Недостаточно средств для вывода', 'error');
+                return;
             }
-        });
-    </script>
+
+            const confirmWithdraw = confirm(`Вывести ${amount.toFixed(6)} TON на ваш кошелек?`);
+            if (!confirmWithdraw) return;
+
+            setButtonLoading(true, true);
+            withdrawStatus.style.display = 'block';
+            withdrawStatus.innerHTML = '🔄 Отправка запроса на вывод...';
+            withdrawStatus.style.backgroundColor = 'rgba(255, 193, 7, 0.2)';
+            withdrawStatus.style.color = '#856404';
+
+            const withdrawResponse = await fetch(`${BASE_URL}/withdraw`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    user_id: userId,
+                    amount: amount
+                })
+            });
+
+            // ⭐ ОБРАБОТКА RATE LIMIT ДЛЯ ВЫВОДА
+            if (withdrawResponse.status === 429) {
+                showMessage('⏳ Подождите 1 минуту перед следующим выводом', 'error');
+                withdrawStatus.innerHTML = '⏳ Подождите 1 минуту перед следующим выводом';
+                withdrawStatus.style.backgroundColor = 'rgba(255, 193, 7, 0.2)';
+                withdrawStatus.style.color = '#856404';
+                return;
+            }
+
+            const result = await withdrawResponse.json();
+            if (result.status === 'success') {
+                showMessage(`✅ Запрос на вывод ${amount.toFixed(6)} TON отправлен!`, 'success');
+                withdrawStatus.innerHTML = '✅ Запрос на вывод отправлен!';
+                withdrawStatus.style.backgroundColor = 'rgba(40, 167, 69, 0.2)';
+                withdrawStatus.style.color = '#28a745';
+                withdrawAmount.value = '';
+
+                setTimeout(() => {
+                    loadBalance();
+                    loadTransactionHistory();
+                    withdrawStatus.style.display = 'none';
+                }, 3000);
+            } else {
+                showMessage(`❌ Ошибка вывода. Попробуйте указать сумму вывода на 0.01 TON меньше`, 'error');
+                withdrawStatus.innerHTML = `❌ Ошибка вывода. Попробуйте еще раз`;
+                withdrawStatus.style.backgroundColor = 'rgba(220, 53, 69, 0.2)';
+                withdrawStatus.style.color = '#dc3545';
+            }
+        } catch (error) {
+            console.error('Ошибка вывода:', error);
+            showMessage('❌ Ошибка соединения с сервером', 'error');
+            withdrawStatus.innerHTML = '❌ Ошибка соединения с сервером';
+            withdrawStatus.style.backgroundColor = 'rgba(220, 53, 69, 0.2)';
+            withdrawStatus.style.color = '#dc3545';
+        } finally {
+            setButtonLoading(false, true);
+        }
+    }
+
+    paymentBtn.addEventListener('click', () => {
+        const amount = parseFloat(paymentAmount.value);
+        if (amount && amount > 0) {
+            sendTonTransaction(amount);
+        }
+    });
+
+    withdrawBtn.addEventListener('click', withdrawTon);
+
+    // Функция для автоматического обновления баланса (без лимита)
+    async function loadBalance() {
+        try {
+            const response = await fetch(`${BASE_URL}/get-balance?user_id=${userId}`);
+            const data = await response.json();
+
+            if (data.status === 'success') {
+                document.getElementById('currentBalance').textContent = `${data.balance.toFixed(6)} TON`;
+                balanceSection.style.display = 'block';
+                withdrawSection.style.display = 'block';
+            }
+        } catch (error) {
+            console.error('Ошибка автоматической загрузки баланса:', error);
+        }
+    }
+
+    // Функция для ручного обновления баланса (с лимитом)
+    async function loadBalanceManual() {
+        try {
+            const response = await fetch(`${BASE_URL}/get-balance-manual?user_id=${userId}`);
+
+            // Обрабатываем rate limit
+            if (response.status === 429) {
+                showMessage('⏳ Слишком часто! Подождите минуту', 'error');
+                return;
+            }
+
+            const data = await response.json();
+            if (data.status === 'success') {
+                document.getElementById('currentBalance').textContent = `${data.balance.toFixed(6)} TON`;
+                balanceSection.style.display = 'block';
+                withdrawSection.style.display = 'block';
+                showMessage('✅ Баланс обновлен', 'success');
+            } else {
+                showMessage('❌ Ошибка обновления баланса', 'error');
+            }
+        } catch (error) {
+            console.error('Ошибка ручной загрузки баланса:', error);
+            showMessage('❌ Ошибка соединения', 'error');
+        }
+    }
+
+    async function loadTransactionHistory() {
+        try {
+            const response = await fetch(`${BASE_URL}/transaction-history?user_id=${userId}`);
+            const data = await response.json();
+
+            if (data.status === 'success') {
+                let transactionsHtml = '';
+
+                if (data.transactions && data.transactions.length > 0) {
+                    transactionsHtml = data.transactions.map(tx => {
+                        const amount = parseFloat(tx.amount);
+                        const isDeposit = amount > 0;
+                        const type = isDeposit ? 'Пополнение' : 'Вывод';
+                        const amountFormatted = Math.abs(amount).toFixed(6);
+                        const date = new Date(tx.created_at).toLocaleString('ru-RU');
+
+                        return `
+                            <div class="transaction-item">
+                                <div><strong>${amountFormatted} TON</strong> - ${type}</div>
+                                <small>${date}</small>
+                            </div>
+                        `;
+                    }).join('');
+                } else {
+                    transactionsHtml = '<p style="text-align: center; color: #666;">Нет транзакций</p>';
+                }
+
+                document.getElementById('transactionsList').innerHTML = transactionsHtml;
+                transactionHistory.style.display = 'block';
+            }
+        } catch (error) {
+            console.error('Ошибка загрузки истории:', error);
+        }
+    }
+
+    function initTonConnect() {
+        if (!userId) {
+            showMessage('User ID не найден', 'error');
+            return;
+        }
+
+        try {
+            const manifestUrl = `${BASE_URL}/tonconnect-manifest.json`;
+            console.log("🔧 Инициализация TON Connect с manifest:", manifestUrl);
+
+            tonConnectUI = new TON_CONNECT_UI.TonConnectUI({
+                manifestUrl: manifestUrl,
+                buttonRootId: 'tonConnectButton',
+                language: 'ru',
+                uiPreferences: {
+                    theme: tg.themeParams?.bg_color ? 'DARK' : 'LIGHT'
+                }
+            });
+
+            // Обработчик изменения статуса кошелька
+            tonConnectUI.onStatusChange(async (wallet) => {
+                console.log("🔄 Статус TON Connect изменился:", wallet);
+
+                if (wallet) {
+                    const address = wallet.account?.address;
+                    const walletAppName = wallet.device?.appName || 'Unknown';
+                    console.log("✅ Кошелек подключен:", walletAppName, address);
+
+                    if (address) {
+                        showMessage('✅ TON кошелек подключен!', 'success');
+                        paymentSection.style.display = 'block';
+                        withdrawSection.style.display = 'block';
+
+                        // СОХРАНЯЕМ КОШЕЛЕК НА СЕРВЕРЕ
+                        try {
+                            console.log("💾 Отправляем данные кошелька на сервер...");
+                            const response = await fetch(`${BASE_URL}/save-wallet`, {
+                                method: 'POST',
+                                headers: {
+                                    'Content-Type': 'application/json'
+                                },
+                                body: JSON.stringify({
+                                    user_id: userId,
+                                    wallet_name: walletAppName,
+                                    address: address
+                                })
+                            });
+
+                            const data = await response.json();
+                            if (data.status === 'success') {
+                                console.log('✅ Кошелек успешно сохранен на сервере');
+                            } else {
+                                console.error('❌ Ошибка сохранения кошелька:', data.message);
+                                showMessage('❌ Ошибка сохранения кошелька', 'error');
+                            }
+                        } catch (error) {
+                            console.error('❌ Ошибка запроса сохранения:', error);
+                            showMessage('❌ Ошибка соединения с сервером', 'error');
+                        }
+
+                        // Загружаем адрес кошелька и баланс (автоматически)
+                        await loadConfig();
+                        await loadBalance(); // Автоматическая функция
+                        await loadTransactionHistory();
+                    }
+                } else {
+                    console.log("ℹ️ Кошелек отключен - вызываем force-disconnect");
+                    showMessage('ℹ️ TON кошелек отключен', 'info');
+                    paymentSection.style.display = 'none';
+                    withdrawSection.style.display = 'none';
+                    balanceSection.style.display = 'none';
+                    transactionHistory.style.display = 'none';
+
+                    // ВЫЗЫВАЕМ force-disconnect ПРИ ОТКЛЮЧЕНИИ
+                    try {
+                        const response = await fetch(`${BASE_URL}/force-disconnect`, {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json'
+                            },
+                            body: JSON.stringify({
+                                user_id: userId
+                            })
+                        });
+
+                        const data = await response.json();
+                        if (data.status === 'success') {
+                            console.log('✅ Кошелек отключен через force-disconnect');
+                        } else {
+                            console.error('❌ Ошибка отключения кошелька:', data.message);
+                        }
+                    } catch (error) {
+                        console.error('❌ Ошибка вызова force-disconnect:', error);
+                    }
+                }
+            });
+
+            console.log("✅ TON Connect инициализирован");
+
+        } catch (error) {
+            console.error("❌ Ошибка инициализации TON Connect:", error);
+            showMessage('❌ Ошибка инициализации TON Connect', 'error');
+        }
+    }
+
+    async function loadConfig() {
+        try {
+            const response = await fetch(`${BASE_URL}/get-config`);
+
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`);
+            }
+
+            const data = await response.json();
+
+            if (data.status === 'success' && data.wallet_address) {
+                WALLET_ADDRESS = data.wallet_address;
+                if (data.min_withdrawal_amount) {
+                    MIN_WITHDRAWAL_AMOUNT = data.min_withdrawal_amount;
+                }
+                showMessage('✅ Конфигурация MAINNET загружена', 'success');
+            } else {
+                throw new Error('Неверный формат ответа от сервера');
+            }
+        } catch (error) {
+            console.error('Ошибка загрузки конфигурации:', error);
+            showMessage('❌ Ошибка загрузки адреса кошелька', 'error');
+            paymentSection.style.display = 'none';
+            withdrawSection.style.display = 'none';
+        }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        if (userId) {
+            initTonConnect();
+            loadConfig();
+        } else {
+            showMessage('❌ Откройте через Telegram бота', 'error');
+        }
+    });
+
+    paymentAmount.addEventListener('input', () => {
+        const amount = parseFloat(paymentAmount.value);
+        paymentBtn.disabled = !amount || amount <= 0;
+    });
+
+    withdrawAmount.addEventListener('input', () => {
+        const amount = parseFloat(withdrawAmount.value);
+        withdrawBtn.disabled = !amount || amount < MIN_WITHDRAWAL_AMOUNT;
+    });
+
+    paymentAmount.addEventListener('keypress', (e) => {
+        if (e.key === 'Enter') {
+            const amount = parseFloat(paymentAmount.value);
+            if (amount && amount > 0) {
+                sendTonTransaction(amount);
+            }
+        }
+    });
+
+    withdrawAmount.addEventListener('keypress', (e) => {
+        if (e.key === 'Enter') {
+            withdrawTon();
+        }
+    });
+
+    // Автообновление баланса каждые 60 секунд
+    setInterval(() => {
+        if (tonConnectUI && tonConnectUI.connected) {
+            loadBalance(); // Автоматическая функция
+            loadTransactionHistory();
+        }
+    }, 60000);
+</script>
 </body>
 </html>

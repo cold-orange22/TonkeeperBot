@@ -1,0 +1,22 @@
+# Python cache and build artifacts
+__pycache__/
+_pycache_/
+*.py[cod]
+*.egg-info/
+*.egg
+*.log
+
+# Virtual environments
+venv/
+.venv/
+
+# IDE configuration
+.idea/
+.vscode/
+
+# Environment variables
+.env
+
+# Project-specific assets
+tonconnect-manifest.json
+icon.png
